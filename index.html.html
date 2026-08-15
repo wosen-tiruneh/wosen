@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>School Mark Tracking System</title>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
+        :root { --primary: #1e3a8a; --accent: #2563eb; --bg: #f8fafc; --text: #1e293b; --danger: #ef4444; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+        .container { max-width: 1000px; margin: 0 auto; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 15px; margin-bottom: 20px; }
+        h1, h2, h3 { color: var(--primary); margin: 0; }
+        .user-info { display: flex; align-items: center; gap: 15px; }
+        .role-badge { background: #e2e8f0; padding: 4px 8px; border-radius: 4px; font-weight: bold; font-size: 0.85rem; text-transform: uppercase; }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .input-group { display: flex; flex-direction: column; }
+        label { font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; color: #64748b; }
+        input, select { padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.95rem; }
+        button { background-color: var(--accent); color: white; border: none; padding: 10px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+        button:hover { background-color: var(--primary); }
+        .btn-danger { background-color: var(--danger); }
+        .btn-danger:hover { background-color: #dc2626; }
+        .btn-logout { background-color: #64748b; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid #e2e8f0; }
+        th { background-color: #f1f5f9; color: var(--primary); }
+        .grade-badge { padding: 4px 8px; border-radius: 4px; font-weight: bold; font-size: 0.85rem; }
+        .grade-A { background: #dcfce7; color: #15803d; }
+        .grade-B { background: #dbeafe; color: #1d4ed8; }
+        .grade-C { background: #fef9c3; color: #a16207; }
+        .grade-D { background: #ffedd5; color: #c2410c; }
+        .grade-F { background: #fee2e2; color: #b91c1c; }
+        .login-box { max-width: 400px; margin: 80px auto; padding: 30px; background: white; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .hidden { display: none !important; }
+        .card { background: #f8fafc; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #e2e8f0; }
+        .time-locked { font-size: 0.8rem; color: #94a3b8; font-style: italic; }
+    </style>
+</head>
+<body>
+
+<!-- LOGIN SCREEN -->
+<div id="loginScreen" class="login-box">
+    <h2>School Portal Login</h2>
+    <p style="color:#64748b; font-size: 0.9rem; margin-bottom: 20px;">Sign in to access student marks.</p>
+    <form id="loginForm">
+        <div class="input-group" style="margin-bottom: 15px;">
+            <label>Username</label>
+            <input type="text" id="username" required placeholder="Enter username">
+        </div>
+        <div class="input-group" style="margin-bottom: 20px;">
+            <label>Password</label>
+            <input type="password" id="password" required placeholder="Enter password">
+        </div>
+        <button type="submit" style="width: 100%;">Login</button>
+    </form>
+    <div style="margin-top: 20px; font-size:0.8rem; color:#64748b;">
+        <strong>Default Admin Login:</strong><br>
+        • Admin: <code>admin</code> / <code>admin123</code>
+    </div>
+</div>
+
+<!-- MAIN SYSTEM -->
+<div id="appScreen" class="container hidden">
+    <header>
+        <div>
+            <h1>School Mark Tracking System</h1>
+            <span id="roleBadge" class="role-badge"></span>
+        </div>
+        <div class="user-info">
+            <span id="displayUsername"></span>
+            <button onclick="logout()" class="btn-logout">Logout</button>
+        </div>
+    </header>
+
+    <!-- ADMIN PANEL -->
+    <div id="adminPanel" class="hidden">
+        <div class="card">
+            <h3>Admin Console: Manage Users</h3>
+            <form id="addUserForm" style="margin-top: 10px;">
+                <div class="form-grid">
+                    <div class="input-group">
+                        <label>Username</label>
+                        <input type="text" id="newUsername" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Password</label>
+                        <input type="text" id="newPassword" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Role</label>
+                        <select id="newRole">
+                            <option value="student">Student</option>
+                            <option value="teacher">Teacher</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit">Add User Account</button>
+            </form>
+            
+            <h4 style="margin-top: 20px;">System Accounts</h4>
+            <table>
+                <thead>
+                    <tr><th>Username</th><th>Role</th><th>Action</th></tr>
+                </thead>
+                <tbody id="usersTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- TEACHER / ADMIN PANEL -->
+    <div id="teacherPanel" class="hidden">
+        <div class="card">
+            <h3>Add / Edit Student Record</h3>
+            <form id="markForm" style="margin-top: 10px;">
+                <input type="hidden" id="editKey" value="">
+                <div class="form-grid">
+                    <div class="input-group">
+                        <label>Student Username</label>
+                        <input type="text" id="studentName" required placeholder="Must match student username">
+                    </div>
+                    <div class="input-group">
+                        <label>Grade / Class</label>
+                        <input type="text" id="gradeLevel" required placeholder="e.g. Grade 4">
+                    </div>
+                    <div class="input-group">
+                        <label>ICT</label>
+                        <input type="number" id="ictScore" min="0" max="100" required>
+                    </div>
+                    <div class="input-group">
+                        <label>Math</label>
+                        <input type="number" id="mathScore" min="0" max="100" required>
+                    </div>
+                    <div class="input-group">
+                        <label>English</label>
+                        <input type="number" id="engScore" min="0" max="100" required>
+                    </div>
+                </div>
+                <button type="submit" id="saveMarkBtn">Save Record</button>
+                <button type="button" id="cancelEditBtn" class="hidden btn-logout" onclick="resetForm()">Cancel</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MARKS TABLE -->
+    <div>
+        <h3>Academic Records</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Student Username</th>
+                    <th>Grade</th>
+                    <th>ICT</th>
+                    <th>Math</th>
+                    <th>English</th>
+                    <th>Average</th>
+                    <th>Overall Grade</th>
+                    <th id="actionsHeader">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="studentTableBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // --- FIREBASE CONFIGURATION ---
+    // (Replace with your free Firebase project settings if desired)
+    const firebaseConfig = {
+        databaseURL: "https://school-mark-tracker-default-rtdb.firebaseio.com"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // Default Fallback Admin User
+    const defaultAdmin = { username: 'admin', password: 'admin123', role: 'admin' };
+    let users = {};
+    let records = {};
+    let currentUser = null;
+
+    // --- REALTIME DATA LISTENERS ---
+    db.ref('users').on('value', (snapshot) => {
+        users = snapshot.val() || {};
+        if (!users['admin']) {
+            db.ref('users/admin').set(defaultAdmin);
+        }
+        if (currentUser && currentUser.role === 'admin') renderUsers();
+    });
+
+    db.ref('marks').on('value', (snapshot) => {
+        records = snapshot.val() || {};
+        if (currentUser) renderRecords();
+    });
+
+    // --- LOGIN SYSTEM ---
+    document.getElementById('loginForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const u = document.getElementById('username').value.trim();
+        const p = document.getElementById('password').value.trim();
+
+        if (users[u] && users[u].password === p) {
+            currentUser = users[u];
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('appScreen').classList.remove('hidden');
+            setupDashboard();
+        } else {
+            alert('Invalid credentials');
+        }
+    });
+
+    function logout() {
+        currentUser = null;
+        document.getElementById('loginForm').reset();
+        document.getElementById('appScreen').classList.add('hidden');
+        document.getElementById('loginScreen').classList.remove('hidden');
+    }
+
+    function setupDashboard() {
+        document.getElementById('displayUsername').innerText = currentUser.username;
+        document.getElementById('roleBadge').innerText = currentUser.role;
+
+        document.getElementById('adminPanel').classList.add('hidden');
+        document.getElementById('teacherPanel').classList.add('hidden');
+        document.getElementById('actionsHeader').classList.remove('hidden');
+
+        if (currentUser.role === 'admin') {
+            document.getElementById('adminPanel').classList.remove('hidden');
+            document.getElementById('teacherPanel').classList.remove('hidden');
+            renderUsers();
+        } else if (currentUser.role === 'teacher') {
+            document.getElementById('teacherPanel').classList.remove('hidden');
+        } else if (currentUser.role === 'student') {
+            document.getElementById('actionsHeader').classList.add('hidden');
+        }
+
+        renderRecords();
+    }
+
+    // --- USER MANAGEMENT ---
+    document.getElementById('addUserForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const username = document.getElementById('newUsername').value.trim();
+        const password = document.getElementById('newPassword').value.trim();
+        const role = document.getElementById('newRole').value;
+
+        db.ref('users/' + username).set({ username, password, role });
+        document.getElementById('addUserForm').reset();
+    });
+
+    function deleteUser(username) {
+        if (username === 'admin') return alert('Cannot delete main admin!');
+        db.ref('users/' + username).remove();
+    }
+
+    function renderUsers() {
+        const tbody = document.getElementById('usersTableBody');
+        tbody.innerHTML = '';
+        Object.keys(users).forEach((key) => {
+            const u = users[key];
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${u.username}</td>
+                <td>${u.role}</td>
+                <td><button class="btn-danger" onclick="deleteUser('${u.username}')">Delete</button></td>
+            `;
+            tbody.appendChild(row);
+        });
+    }
+
+    // --- MARK MANAGEMENT ---
+    function getLetterGrade(avg) {
+        if (avg >= 90) return { letter: 'A', class: 'grade-A' };
+        if (avg >= 80) return { letter: 'B', class: 'grade-B' };
+        if (avg >= 70) return { letter: 'C', class: 'grade-C' };
+        if (avg >= 60) return { letter: 'D', class: 'grade-D' };
+        return { letter: 'F', class: 'grade-F' };
+    }
+
+    document.getElementById('markForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const key = document.getElementById('editKey').value;
+        const studentName = document.getElementById('studentName').value.trim();
+
+        const recordData = {
+            name: studentName,
+            grade: document.getElementById('gradeLevel').value,
+            ict: parseFloat(document.getElementById('ictScore').value),
+            math: parseFloat(document.getElementById('mathScore').value),
+            eng: parseFloat(document.getElementById('engScore').value),
+            timestamp: key && records[key] ? records[key].timestamp : Date.now()
+        };
+
+        if (key) {
+            db.ref('marks/' + key).update(recordData);
+        } else {
+            db.ref('marks').push(recordData);
+        }
+
+        resetForm();
+    });
+
+    function editRecord(key) {
+        const record = records[key];
+        document.getElementById('studentName').value = record.name;
+        document.getElementById('gradeLevel').value = record.grade;
+        document.getElementById('ictScore').value = record.ict;
+        document.getElementById('mathScore').value = record.math;
+        document.getElementById('engScore').value = record.eng;
+        document.getElementById('editKey').value = key;
+        
+        document.getElementById('saveMarkBtn').innerText = 'Update Record';
+        document.getElementById('cancelEditBtn').classList.remove('hidden');
+    }
+
+    function deleteRecord(key) {
+        db.ref('marks/' + key).remove();
+    }
+
+    function resetForm() {
+        document.getElementById('markForm').reset();
+        document.getElementById('editKey').value = '';
+        document.getElementById('saveMarkBtn').innerText = 'Save Record';
+        document.getElementById('cancelEditBtn').classList.add('hidden');
+    }
+
+    function renderRecords() {
+        const tableBody = document.getElementById('studentTableBody');
+        tableBody.innerHTML = '';
+        const now = Date.now();
+        const twentyFourHours = 24 * 60 * 60 * 1000;
+
+        Object.keys(records).forEach((key) => {
+            const record = records[key];
+
+            // Filter for student privileges
+            if (currentUser.role === 'student' && record.name.toLowerCase() !== currentUser.username.toLowerCase()) {
+                return;
+            }
+
+            const avg = ((record.ict + record.math + record.eng) / 3).toFixed(1);
+            const gradeObj = getLetterGrade(avg);
+            const isEditable = (now - record.timestamp) < twentyFourHours;
+
+            let actionButtons = '';
+            if (currentUser.role === 'admin') {
+                actionButtons = `<button onclick="editRecord('${key}')">Edit</button> <button class="btn-danger" onclick="deleteRecord('${key}')">Delete</button>`;
+            } else if (currentUser.role === 'teacher') {
+                actionButtons = isEditable ? `<button onclick="editRecord('${key}')">Edit</button>` : `<span class="time-locked">Locked (>24h)</span>`;
+            }
+
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td><strong>${record.name}</strong></td>
+                <td>${record.grade}</td>
+                <td>${record.ict}</td>
+                <td>${record.math}</td>
+                <td>${record.eng}</td>
+                <td><strong>${avg}%</strong></td>
+                <td><span class="grade-badge ${gradeObj.class}">${gradeObj.letter}</span></td>
+                ${currentUser.role !== 'student' ? `<td>${actionButtons}</td>` : ''}
+            `;
+            tableBody.appendChild(row);
+        });
+    }
+</script>
+</body>
+</html>
